@@ -75,7 +75,7 @@
 
 ### 2. 모의투자 — 실제 시세로 하는 실전 연습
 
-코인 실시간 12종목, 주식 과거 재생 16종목의 차트(1분·일·주·월봉)를 보며 시장가·지정가 주문을 넣고, 예약 매도로 손절·익절선을 설정합니다. 주식 일·주·월봉은 과거 3년 아카이브와 재생용 1분봉을 거래일 경계에 맞춰 사용합니다. 커뮤니티에서 게시글·댓글로 생각을 나누고, 매도 체결 내역을 카드로 첨부해 공유할 수 있습니다.
+코인 실시간 12종목, 주식 과거 재생 16종목의 차트(1분·일·주·월봉)를 보며 시장가 주문을 넣습니다. 코인은 지정가 주문과 예약 매도로 손절·익절선을 설정할 수 있습니다. 주식 일·주·월봉은 과거 3년 아카이브와 재생용 1분봉을 거래일 경계에 맞춰 사용합니다. 커뮤니티에서 게시글·댓글로 생각을 나누고, 매도 체결 내역을 카드로 첨부해 공유할 수 있습니다.
 
 ### 3. 투자일기 — 판단의 근거를 남기는 기록
 
@@ -85,7 +85,7 @@
 
 - **변동 원인 카드** — 뉴스·공시와 가격 변동을 엮어 "왜 움직였는지"를 설명합니다. 코인은 가격 스냅샷 감시로 변동을 감지한 시점 기준으로 생성됩니다.
 - **장 시작 전 브리핑** — 개장 전 시장 상황을 요약합니다.
-- **매도 직후 복기** — 원가·손익·보유 구간을 정리하고, "더 들고 있었다면"·"더 일찍 팔았다면" 반사실 수익률(수수료 반영)과 같은 이벤트를 겪은 다른 사용자와의 비교 지표를 제공합니다. 표본이 부족하면 비교하지 않고 그 사실을 안내하며, 일기를 수정하면 다음 조회에서 변경을 감지해 피드백을 다시 생성합니다.
+- **매도 후 복기** — 원가·손익·보유 구간을 정리하고, "더 들고 있었다면"·"더 일찍 팔았다면" 반사실 수익률(수수료 반영)과 같은 이벤트를 겪은 다른 사용자와의 비교 지표를 제공합니다. 반사실 수익률은 주식의 경우 매도한 서비스 날짜의 15:30 이후, 코인은 매도 다음 날 KST 00:00 이후에 데이터가 있는 항목을 제공합니다. 주식은 매수·매도가 같은 재생 거래일에 완결된 경우에 한합니다. 집단 비교는 집계 완료 여부와 표본 수에 따라 제공하며, 표본이 부족하면 그 사실을 안내합니다. 일기를 수정하면 다음 조회에서 변경을 감지해 피드백을 다시 생성합니다.
 
 ---
 
@@ -168,35 +168,48 @@ controller를 변경하면 라우트 목록과 도메인별 API 계약을 같은
 | 인증 | Spring Security + JWT (Access/Refresh 회전), 카카오·네이버 OAuth 2.0 |
 | AI | Spring AI 2.0 (OpenAI) — 뉴스 요약·브리핑·매도 복기 서술 생성 |
 | 실시간 | Spring WebSocket (빗썸 수신), Redis Pub/Sub, SSE (주식 시세 push), `@Scheduled` 크론 배치 |
-| 테스트·품질 | JUnit 5, Mockito, Testcontainers, K6, Spotless (NAVER 스타일), SpotBugs, JaCoCo 40% 게이트 |
+| 테스트·품질 | JUnit Jupiter, Mockito, Testcontainers, K6, Spotless (NAVER 스타일), SpotBugs, JaCoCo 40% 게이트 |
 | 인프라 | AWS (EC2, ALB, RDS, ElastiCache, S3, CloudFront, ECR, SSM, OIDC), Terraform, Docker, GitHub Actions 롤링 CD |
 | 외부 연동 | KIS Open API(주식), 빗썸 API(코인), 네이버 뉴스 검색, OpenDART 공시, Resend(이메일) |
 
-외부 API 키가 없어도 기동·빌드는 성공합니다 — 비-prod 프로필에서는 Fake 구현(이메일·뉴스·공시·코인 시세)이 대신 뜨고, 실데이터는 `crypto-real`·`news-real` 프로필로 켭니다.
+로컬 기본 설정에서는 외부 API 키 없이 Fake 구현(이메일·뉴스·공시·코인 시세)을 사용합니다. 코인 실데이터와 실제 뉴스 수집은 각각 `crypto-real`·`news-real` 프로필로 켭니다. OpenAI 키가 없으면 변동 카드·매도 복기 서술은 템플릿으로 대체하고, 뉴스 요약·브리핑은 서술 없이 반환합니다. 외부 API 키와 별개로, 로컬 기동에도 아래 인증 환경변수 설정은 필요합니다. 테스트용 인증 값은 Gradle의 테스트 태스크에서 주입합니다.
 
 ---
 
 ## 개발 가이드
 
-> ⚠️ **반드시 영문 경로에 클론하세요.** 한글이 포함된 경로에서는 Gradle 테스트 워커가 클래스패스를 읽지 못해 테스트가 전부 `ClassNotFoundException`으로 실패합니다.
+> ⚠️ Windows 개발 환경에서 한글이 포함된 경로로 실행했을 때 Gradle 테스트 워커가 `ClassNotFoundException`으로 실패한 사례가 있습니다. 해당 환경에서는 영문 경로에 클론하세요.
 
 ### 실행
 
 요구사항: JDK 17, Docker Desktop.
 
+먼저 `.env.example`을 참고해 로컬용 `.env`를 작성합니다. Fake 구현을 사용해도 인증용 시크릿과 OAuth 콜백 주소는 필요합니다. 아래 값은 IDE 환경변수로 주입해도 됩니다.
+
+| 환경변수 | 로컬 설정 |
+|---|---|
+| `JWT_SECRET`, `OAUTH_STATE_SECRET`, `EMAIL_VERIFICATION_SECRET`, `PASSWORD_RESET_SECRET` | 각각 서로 다른 32바이트 이상의 랜덤 문자열. `openssl rand -base64 48`로 개별 생성 |
+| `OAUTH_LOGIN_REDIRECT_URI` | `http://localhost:5173/oauth/callback` |
+| `OAUTH_REAUTH_REDIRECT_URI` | `http://localhost:5173/oauth/reauth-callback` |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` |
+| `OAUTH_STATE_COOKIE_SECURE` | 로컬 HTTP 테스트에서는 `false` |
+| `SPRING_DATA_REDIS_SSL_ENABLED` | 로컬 Redis에서는 `false` |
+
+`.env.example`에는 배포용 항목도 있으므로 로컬에 필요한 항목만 옮깁니다. 빈 불리언·CORS 값은 넣지 않고, 셸에서 읽을 파일의 공백이 포함된 값은 따옴표로 감쌉니다. 실제 시크릿은 gitignore된 `.env` 또는 IDE 환경변수에만 둡니다.
+
+설정을 마친 뒤 같은 셸에서 환경변수를 주입하고 실행합니다(Bash·Zsh 기준).
+
 ```bash
-./gradlew bootRun    # compose.yaml의 MySQL 8.4(:13307)·Redis 7.4(:16379)를 자동으로 띄우고 연결함
+set -a
+. ./.env
+set +a
+SPRING_PROFILES_ACTIVE=local ./gradlew bootRun
 ```
+
+`bootRun`은 `compose.yaml`의 MySQL 8.4(:13307)와 Redis 7.4(:16379)를 자동으로 기동하고 연결합니다. Spring Boot가 `.env`를 자동으로 읽지는 않으므로, 위와 같이 셸에서 주입하거나 IDE 실행 설정에 환경변수를 등록해야 합니다.
 
 - Swagger UI: http://localhost:8080/swagger-ui.html
 - 헬스체크: http://localhost:8080/actuator/health
-
-환경변수가 필요한 기능(OAuth 로그인, 실시간 시세, AI 등)은 `.env`를 셸에 주입한 뒤 실행합니다. 목록은 `.env.example`이 정본이고, 실제 값은 gitignore된 `.env`에만 둡니다.
-
-```bash
-set -a; . ./.env; set +a
-SPRING_PROFILES_ACTIVE=local ./gradlew bootRun
-```
 
 ### 테스트
 
